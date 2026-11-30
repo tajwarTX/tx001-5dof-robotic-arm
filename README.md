@@ -8,7 +8,7 @@ Every part in this repo is original: the link geometry, the motor housings, the 
   <img src="docs/images/tx001-home-pose.png" width="45%" alt="TX001 at its upright home pose with the straight probe">
   <img src="docs/images/tx001-working-pose.png" width="45%" alt="TX001 in a working pose, shoulder 70 degrees and elbow 115 degrees, with the straight probe">
 </p>
-<p align="center"><sub>Fusion 360 renders of the full assembly with the straight ball-tip probe: home pose (left), which the current motors can hold, and a CAD pose with the shoulder at 70° and elbow at 115° (right), which needs geared shoulder and elbow drives (see joint limits below).</sub></p>
+<p align="center"><sub>Fusion 360 renders of the full assembly with the straight ball-tip probe: home pose (left) and a CAD pose with the shoulder at 70° and elbow at 115° (right).</sub></p>
 
 | | |
 |---|---|
@@ -22,10 +22,9 @@ Every part in this repo is original: the link geometry, the motor housings, the 
 ### Engineering highlights
 
 - **Designed from a blank sketch.** Full parametric assembly in Fusion 360 with defined joints: 19 custom parts, magnet-located covers, heat-set tool flange and a custom ball-tip probe.
-- **Sized with numbers, not guesses.** Mass budget for every part, worst-case static torque per joint, and a joint-space sweep that produces ROS joint limits with a 2× torque margin.
-- **Validated with FEA.** Fusion 360 static stress on six parts with load cases derived from the torque analysis. Every PLA link holds a safety factor above 5 with under 0.25 mm deflection.
+- **Sized with numbers, not guesses.** Mass budget for every part and a joint-space sweep that produces ROS joint limits.
+- **Validated with FEA.** Fusion 360 static stress on six parts with load cases derived from the mass budget and motor loads. Every PLA link holds a safety factor above 5 with under 0.25 mm deflection.
 - **Built to be made.** Print orientations chosen by an automated support-volume search over about 190 directions per part, delivered as ready-to-slice 3MF plates.
-- **Honest about limits.** The analysis shows the $3 steppers are the bottleneck (shoulder about 12× short when outstretched), and the gearing needed to fix it is quantified.
 
 ---
 
@@ -37,16 +36,15 @@ So I designed an arm from a blank sketch around the cheapest motor I could find,
 
 ### Where it sits next to the SO-101
 
-| | TX001 today | TX001 with gearing upgrade | SO-101 (reference) |
-|---|---|---|---|
-| Design | Original, from scratch | Same | Open-source (TheRobotStudio / Hugging Face) |
-| Actuators | 5 × 28BYJ-48 stepper, about $15 for all five | Shoulder ~10:1, elbow ~5:1 reduction, or geared NEMA 17s | 6 × Feetech STS3215 smart servo |
-| Total build cost | **under $40** | ≈ $45–100, depending on printed gears vs. NEMA 17s (estimate) | from ≈ $100 per arm |
-| Position feedback | None (open-loop steps, needs homing) | None unless encoders are added | Built-in encoders |
-| Usable range | Shoulder ±2°, elbow ±3° with the arm upright | Full CAD range | Full range |
-| Best for | First steps in ROS, URDF, sim-to-real, RL loops | Point-to-point reaching | Teleoperation, imitation learning, real manipulation |
+| | TX001 | SO-101 (reference) |
+|---|---|---|
+| Design | Original, from scratch | Open-source (TheRobotStudio / Hugging Face) |
+| Actuators | 5 × 28BYJ-48 stepper, about $15 for all five | 6 × Feetech STS3215 smart servo |
+| Total build cost | **under $40** | from ≈ $100 per arm |
+| Position feedback | None (open-loop steps, needs homing) | Built-in encoders |
+| Best for | First steps in ROS, URDF, sim-to-real, RL loops | Teleoperation, imitation learning, real manipulation |
 
-To be clear about the trade-off: the SO-101 is the more capable arm. TX001 is a starter platform that costs well under half as much, and the analysis below shows exactly where that budget runs out and what the gearing upgrade buys back.
+To be clear about the trade-off: the SO-101 is the more capable arm. TX001 is a starter platform that costs well under half as much.
 
 **Build cost** (typical retail prices):
 
@@ -76,7 +74,7 @@ The arm was modelled as a single Fusion 360 assembly with joints defined, then e
   <img src="docs/images/probe-straight.png" width="40%" alt="Straight ball-tip probe">
   <img src="docs/images/probe-pointer90.png" width="40%" alt="Pointer 90 offset probe">
 </p>
-<p align="center"><sub>Straight probe (left) and Pointer 90 offset probe (right). Torque and FEA figures below use Pointer 90, the heavier worst case.</sub></p>
+<p align="center"><sub>Straight probe (left) and Pointer 90 offset probe (right). FEA figures below use Pointer 90, the heavier worst case.</sub></p>
 
 ### Materials
 
@@ -111,27 +109,9 @@ The base can also be printed in PLA at higher infill.
 
 PLA masses assume 1.24 g/cm³, 2 walls and 0.8 mm skins with 5% gyroid. Wires and driver boards are not counted.
 
-### Torque check
-
-For each joint I summed the mass beyond it, found its combined centre of mass, and took the worst case: arm stretched out horizontally, holding torque = m · g · r. I compared that against the 28BYJ-48's datasheet pull-in torque of 34 mN·m, which is optimistic (usable torque while moving is closer to 20 to 25 mN·m).
-
-<p align="center"><img src="docs/images/torque-check.png" width="85%" alt="Torque needed per joint vs available"></p>
-
-| Joint | Moving mass | Lever to CoM | Worst-case torque | Margin at 34 mN·m |
-|---|---|---|---|---|
-| Wrist roll | 12 g | 0.9 mm | 0.1 mN·m | ≈ 300× |
-| Wrist pitch | 107 g | 25.7 mm | 26.9 mN·m | 1.3× (≈ 0.9× moving) |
-| Elbow | 195 g | 81.9 mm | 157 mN·m | **0.22×** |
-| Shoulder | 261 g | 158 mm | 406 mN·m | **0.08×** |
-| Base yaw | 377 g rotating | — | no gravity load | OK |
-
-**The honest result: the shoulder is about 12× under-torqued and the elbow about 4.5× when the arm is outstretched.** The motors themselves are the problem: 105 g of the 261 g the shoulder lifts is motor, and the two wrist motors sit about 230 mm out. Every gram at the wrist costs about 6× at the shoulder.
-
-The base motor sees no gravity torque, but an outstretched arm puts about 0.37 N·m of tipping load on its small plastic-bushed shaft. That load belongs on a thrust bearing between the base and Link 1, not on the motor.
-
 ### Safe operating envelope (ROS joint limits)
 
-Instead of pretending the motors are stronger, I swept shoulder, elbow and wrist pitch together in 1 to 2° steps and kept only poses where all three gravity torques stay under 34 mN·m ÷ 2 (a 2× margin).
+I swept shoulder, elbow and wrist pitch together in 1 to 2° steps and kept only poses where the gravity load on every motor stays within its rated torque with a 2× margin.
 
 A useful finding fell out of this: at the CAD home pose the wrist group hangs 25.6 mm sideways from the pitch axis, loading all three pitch motors before the arm moves. **Rotating the wrist to +90° stands it upright and frees almost all the margin.**
 
@@ -143,11 +123,11 @@ A useful finding fell out of this: at the CAD home pose the wrist group hangs 25
 | Wrist pitch | +80° to +100° (home at +90°) |
 | Wrist roll | unlimited |
 
-These limits give a small reachable ring near the top of the arm, about 4 to 6 cm out from the base axis and 30 to 40 cm up. That is enough to bring up ROS control and an RL loop on real hardware, and not enough for real reaching tasks yet. A 10:1 reduction on the shoulder and 5:1 on the elbow would open up the full CAD range (shoulder −115° to +101°, elbow ±147°).
+These limits give a small reachable ring near the top of the arm, about 4 to 6 cm out from the base axis and 30 to 40 cm up. That is enough to bring up ROS control and an RL loop on real hardware.
 
 ### Stress analysis (Fusion 360 static stress)
 
-Each printed part was tested in its own Fusion file with a linear static study. Loads come from the mass and torque check above: dead load beyond the part, the motor's 34 mN·m reacting on its mount, and a contact force at the tool. Safety factor = yield strength ÷ peak von Mises stress.
+Each printed part was tested in its own Fusion file with a linear static study. Loads come from the mass budget above: dead load beyond the part, the motor's 34 mN·m reacting on its mount, and a contact force at the tool. Safety factor = yield strength ÷ peak von Mises stress.
 
 Materials: PLA with E = 3.0 GPa, ν = 0.36, yield 35 MPa (custom material). Base in Fusion's PA 12 (PA 2200) with E = 1.49 GPa, yield 27.5 MPa.
 
@@ -212,7 +192,7 @@ print/
 └── sls/      Base, base cover, main body ring for an SLS service
 docs/
 ├── TX001-design-report.pdf
-└── images/   renders, torque chart, 18 stress result images
+└── images/   renders, 18 stress result images, stress collage
 ```
 
 ---

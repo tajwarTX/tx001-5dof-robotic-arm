@@ -5,9 +5,10 @@
 Every part in this repo is original: the link geometry, the motor housings, the magnet-located covers, the ball-tip probe and the print layouts. Nothing is a remix of an existing arm. The motors are $3 hobby steppers: all five, with drivers, cost about $15.
 
 <p align="center">
-  <img src="docs/images/hero-pose.png" width="48%" alt="Arm in a working pose, Fusion 360 render">
-  <img src="docs/images/hero-home.png" width="40%" alt="Arm at its upright home pose">
+  <img src="docs/images/hero-home.png" width="45%" alt="TX001 at its upright home pose with the straight probe">
+  <img src="docs/images/hero-reach.png" width="45%" alt="TX001 in a reaching pose with the probe pointing at the work surface">
 </p>
+<p align="center"><sub>Fusion 360 renders of the full assembly with the straight ball-tip probe: home pose (left) and a reaching pose (right).</sub></p>
 
 | | |
 |---|---|
@@ -15,7 +16,7 @@ Every part in this repo is original: the link geometry, the motor housings, the 
 | **Actuators** | 5 × 28BYJ-48 geared steppers (5 V) with ULN2003 drivers |
 | **Structure** | 16 PLA parts (FDM) + 3 SLS PA12 nylon base parts |
 | **Mass** | ≈ 835 g, of which 175 g is motors |
-| **Tool** | "Pointer 90", a ball-tip probe 45 mm off the roll axis |
+| **Tool** | Interchangeable ball-tip probes: straight (on-axis) and "Pointer 90" (45 mm offset) |
 | **Status** | CAD complete, stress-tested, print files ready. Next: URDF, ROS 2 control, RL |
 
 ### Engineering highlights
@@ -67,13 +68,14 @@ The arm was modelled as a single Fusion 360 assembly with joints defined, then e
 - **Shoulder.** A stepper fixed in Link 2 drives Link 3.
 - **Elbow.** A stepper rides inside Link 4 and its shaft engages Link 3.
 - **Wrist pitch and roll.** Two steppers live in Link 5. The lower one pitches Link 5 on Link 4, the upper one rolls Link 6.
-- **Tool.** Link 6 is a 43 mm flange with four M3 heat-set inserts. The "Pointer 90" probe bolts on with 4 × M3×6 screws, putting a ball tip 45 mm off the roll axis and 9.5 mm above the flange, so wrist roll moves the tip in a measurable circle.
+- **Tool.** Link 6 is a 43 mm flange with four M3 heat-set inserts, and two interchangeable ball-tip probes bolt on with 4 × M3×6 screws. The **straight probe** puts the tip on the roll axis, 50 mm above the flange, for simple point-to-point reaching. **Pointer 90** puts it 45 mm off the roll axis and 9.5 mm above the flange, so wrist roll moves the tip in a measurable circle and the roll joint becomes observable to an RL policy.
 - **Covers.** Link 3 and Link 4 halves take snap-on covers located by 3×2 mm magnets in 3.2 to 3.4 mm pockets, so the wiring stays accessible.
 
 <p align="center">
-  <img src="docs/images/wrist-pointer90.png" width="40%" alt="Wrist with Pointer 90 probe">
-  <img src="docs/images/pointer-90.png" width="45%" alt="Pointer 90 probe">
+  <img src="docs/images/probe-straight.png" width="40%" alt="Straight ball-tip probe">
+  <img src="docs/images/probe-pointer90.png" width="40%" alt="Pointer 90 offset probe">
 </p>
+<p align="center"><sub>Straight probe (left) and Pointer 90 offset probe (right). Torque and FEA figures below use Pointer 90, the heavier worst case.</sub></p>
 
 ### Materials
 
@@ -158,11 +160,16 @@ Materials: PLA with E = 3.0 GPa, ν = 0.36, yield 35 MPa (custom material). Base
 | Base (SLS) | 7.4 N + 0.37 N·m tipping + motor reaction | 386 | 0.14 MPa | 0.001 mm |
 | Link 2, Link 5 | not solved (see caveats) | — | — | — |
 
-<p align="center">
-  <img src="docs/images/stress/link3_safety_factor.jpg" width="32%" alt="Link 3 safety factor">
-  <img src="docs/images/stress/link4_von_mises.jpg" width="32%" alt="Link 4 von Mises">
-  <img src="docs/images/stress/pointer90_displacement.jpg" width="32%" alt="Pointer 90 displacement">
-</p>
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/stress/link1_safety_factor.jpg" alt="Link 1 safety factor"><br><sub><b>Link 1</b>, safety factor (min 5.5)</sub></td>
+    <td width="50%"><img src="docs/images/stress/link3_von_mises.jpg" alt="Link 3 von Mises stress"><br><sub><b>Link 3</b>, von Mises stress (peak 3.70 MPa)</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/stress/link4_displacement.jpg" alt="Link 4 displacement"><br><sub><b>Link 4</b>, total displacement (max 0.140 mm)</sub></td>
+    <td width="50%"><img src="docs/images/stress/pointer90_displacement.jpg" alt="Pointer 90 displacement"><br><sub><b>Pointer 90</b>, total displacement (max 1.86 mm, the weakest part)</sub></td>
+  </tr>
+</table>
 
 **What it shows**
 
@@ -177,7 +184,7 @@ Materials: PLA with E = 3.0 GPa, ν = 0.36, yield 35 MPa (custom material). Base
 - **Links 2 and 5 were not stress-tested.** Their meshes fail on sub-micron CAD slivers left by earlier operations. The studies are set up and will run once the simulation copies are cleaned.
 - **Static only.** No impact, fatigue, creep or acceleration loads.
 
-All 18 result images (safety factor, von Mises, displacement for each solved part) are in [`docs/images/stress`](docs/images/stress). The full report is [`docs/stress-and-print-report.pdf`](docs/stress-and-print-report.pdf).
+All 18 high-resolution result images (2912 × 1500; safety factor, von Mises stress and displacement for each solved part) and a combined overview sheet are in [`docs/images/stress`](docs/images/stress). The full report is [`docs/stress-and-print-report.pdf`](docs/stress-and-print-report.pdf).
 
 ---
 

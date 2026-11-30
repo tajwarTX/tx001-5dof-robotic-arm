@@ -8,7 +8,7 @@ Every part in this repo is original: the link geometry, the motor housings, the 
   <img src="docs/images/tx001-home-pose.png" width="45%" alt="TX001 at its upright home pose with the straight probe">
   <img src="docs/images/tx001-working-pose.png" width="45%" alt="TX001 in a working pose, shoulder 70 degrees and elbow 115 degrees, with the straight probe">
 </p>
-<p align="center"><sub>Fusion 360 renders of the full assembly with the straight ball-tip probe: home pose (left), which the current motors can hold, and a CAD pose with the shoulder at 70° and elbow at 115° (right), which needs the planned gearing (see joint limits below).</sub></p>
+<p align="center"><sub>Fusion 360 renders of the full assembly with the straight ball-tip probe: home pose (left), which the current motors can hold, and a CAD pose with the shoulder at 70° and elbow at 115° (right), which needs geared shoulder and elbow drives (see joint limits below).</sub></p>
 
 | | |
 |---|---|
@@ -17,7 +17,7 @@ Every part in this repo is original: the link geometry, the motor housings, the 
 | **Structure** | 16 PLA parts (FDM) + 3 SLS PA12 nylon base parts |
 | **Mass** | ≈ 835 g, of which 175 g is motors |
 | **Tool** | Interchangeable ball-tip probes: straight (on-axis) and "Pointer 90" (45 mm offset) |
-| **Status** | CAD complete, stress-tested, print files ready. Next: URDF, ROS 2 control, RL |
+| **Status** | CAD complete, stress-tested, print files ready |
 
 ### Engineering highlights
 
@@ -25,7 +25,7 @@ Every part in this repo is original: the link geometry, the motor housings, the 
 - **Sized with numbers, not guesses.** Mass budget for every part, worst-case static torque per joint, and a joint-space sweep that produces ROS joint limits with a 2× torque margin.
 - **Validated with FEA.** Fusion 360 static stress on six parts with load cases derived from the torque analysis. Every PLA link holds a safety factor above 5 with under 0.25 mm deflection.
 - **Built to be made.** Print orientations chosen by an automated support-volume search over about 190 directions per part, delivered as ready-to-slice 3MF plates.
-- **Honest about limits.** The analysis shows the $3 steppers are the bottleneck (shoulder about 12× short when outstretched), and the README lays out the gearing path to fix it.
+- **Honest about limits.** The analysis shows the $3 steppers are the bottleneck (shoulder about 12× short when outstretched), and the gearing needed to fix it is quantified.
 
 ---
 
@@ -127,7 +127,7 @@ For each joint I summed the mass beyond it, found its combined centre of mass, a
 
 **The honest result: the shoulder is about 12× under-torqued and the elbow about 4.5× when the arm is outstretched.** The motors themselves are the problem: 105 g of the 261 g the shoulder lifts is motor, and the two wrist motors sit about 230 mm out. Every gram at the wrist costs about 6× at the shoulder.
 
-The base motor sees no gravity torque, but an outstretched arm puts about 0.37 N·m of tipping load on its small plastic-bushed shaft. That load belongs on a bearing, not on the motor (see Next steps).
+The base motor sees no gravity torque, but an outstretched arm puts about 0.37 N·m of tipping load on its small plastic-bushed shaft. That load belongs on a thrust bearing between the base and Link 1, not on the motor.
 
 ### Safe operating envelope (ROS joint limits)
 
@@ -175,14 +175,14 @@ Materials: PLA with E = 3.0 GPa, ν = 0.36, yield 35 MPa (custom material). Base
 **What it shows**
 
 - **The structure is not the limit, the motors are.** Every PLA link has a safety factor above 5 with under 0.25 mm of deflection.
-- **The printed probe is the weakest part.** A 2 N push bends the 3 mm PLA stylus 1.9 mm, which is a direct position error at the tool. A 3 mm steel rod with a 6 mm ball would be roughly 65× stiffer. Until then, keep tip forces under about 1 N.
+- **The printed probe is the weakest part.** A 2 N push bends the 3 mm PLA stylus 1.9 mm, which is a direct position error at the tool. A 3 mm steel rod with a 6 mm ball would be roughly 65× stiffer. With the printed stylus, tip forces should stay under about 1 N.
 - **The base is heavily overbuilt** at a safety factor of about 386. It could be shelled or ribbed to cut most of its nylon and cost.
 
 **Caveats, stated plainly**
 
 - **Solid model, hollow print.** Fusion meshed the parts as solid, but they print as thin walls around 5% gyroid. Real wall stresses will be higher, so treat these safety factors as upper bounds.
 - **Isotropic PLA.** FDM parts are often only 50 to 70% as strong across layer lines.
-- **Links 2 and 5 were not stress-tested.** Their meshes fail on sub-micron CAD slivers left by earlier operations. The studies are set up and will run once the simulation copies are cleaned.
+- **Links 2 and 5 were not stress-tested.** Their meshes fail on sub-micron CAD slivers left by earlier operations.
 - **Static only.** No impact, fatigue, creep or acceleration loads.
 
 <p align="center"><img src="docs/images/stress/stress_collage.jpg" width="100%" alt="Stress results collage: safety factor, von Mises stress and displacement for six parts"></p>
@@ -222,18 +222,6 @@ docs/
 ├── TX001-design-report.pdf
 └── images/   renders, torque chart, 18 stress result images
 ```
-
----
-
-## Next steps
-
-1. **URDF and simulation.** Export the kinematic chain with the measured masses, CoMs and the joint limits above, and bring it up in RViz and Gazebo / Isaac Sim.
-2. **ROS 2 control.** A `ros2_control` hardware interface for five steppers on a microcontroller, with limit-switch homing since the motors have no encoders.
-3. **Reinforcement learning.** Point-to-point reaching with the Pointer 90 tip, trained in simulation inside the safe envelope, then transferred to the real arm.
-4. **Gearing.** About 10:1 on the shoulder and 5:1 on the elbow (printed cycloidal or belt stages, or geared NEMA 17s), plus 2:1 to 3:1 on the wrist pitch. This removes the joint-limit restriction.
-5. **Base bearing.** A thrust or lazy-Susan bearing between the base and Link 1 so the motor shaft only carries turning torque.
-6. **Lighter base and stiffer tool.** Shell the overbuilt base, and swap the printed stylus for a steel rod with a ball tip.
-7. **Finish the FEA.** Clean the slivers on Links 2 and 5 and solve their studies.
 
 ---
 

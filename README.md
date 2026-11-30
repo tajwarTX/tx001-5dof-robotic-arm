@@ -239,3 +239,5 @@ docs/
 ## About
 
 Designed, analysed and documented by **Tajwar**, from a blank Fusion 360 sketch. Questions and suggestions are welcome through Issues.
+
+Released under the [MIT License](LICENSE).

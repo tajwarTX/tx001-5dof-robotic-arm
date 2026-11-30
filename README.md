@@ -8,7 +8,7 @@ Every part in this repo is original: the link geometry, the motor housings, the 
   <img src="docs/images/tx001-home-pose.png" width="45%" alt="TX001 at its upright home pose with the straight probe">
   <img src="docs/images/tx001-working-pose.png" width="45%" alt="TX001 in a working pose, shoulder 70 degrees and elbow 115 degrees, with the straight probe">
 </p>
-<p align="center"><sub>Fusion 360 renders of the full assembly with the straight ball-tip probe: home pose (left) and a working pose with the shoulder at 70° and elbow at 115° (right).</sub></p>
+<p align="center"><sub>Fusion 360 renders of the full assembly with the straight ball-tip probe: home pose (left), which the current motors can hold, and a CAD pose with the shoulder at 70° and elbow at 115° (right), which needs the planned gearing (see joint limits below).</sub></p>
 
 | | |
 |---|---|
@@ -35,16 +35,18 @@ Open-source learning arms such as the [SO-101](https://techcrunch.com/2025/04/28
 
 So I designed an arm from a blank sketch around the cheapest motor I could find, then did the engineering to find out exactly where that choice breaks.
 
-| | This arm | SO-101 (reference) |
-|---|---|---|
-| Design | Original, from scratch | Open-source (TheRobotStudio / Hugging Face) |
-| Actuators | 5 × 28BYJ-48 stepper, about $15 for all five with drivers | 6 × Feetech STS3215 smart servo |
-| Total build cost | **under $40** | from ≈ $100 per arm |
-| Position feedback | None (open-loop steps, needs homing) | Built-in encoders |
-| Payload | Its own weight, in a limited envelope | Light objects |
-| Best for | First steps in ROS, URDF, sim-to-real, RL loops | Teleoperation, imitation learning, real manipulation |
+### Where it sits next to the SO-101
 
-To be clear about the trade-off: the SO-101 is the more capable arm. This one is an entry point that costs a fraction as much, and its weak spots are measured and documented below, with a gearing upgrade path.
+| | TX001 today | TX001 with gearing upgrade | SO-101 (reference) |
+|---|---|---|---|
+| Design | Original, from scratch | Same | Open-source (TheRobotStudio / Hugging Face) |
+| Actuators | 5 × 28BYJ-48 stepper, about $15 for all five | Shoulder ~10:1, elbow ~5:1 reduction, or geared NEMA 17s | 6 × Feetech STS3215 smart servo |
+| Total build cost | **under $40** | ≈ $45–100, depending on printed gears vs. NEMA 17s (estimate) | from ≈ $100 per arm |
+| Position feedback | None (open-loop steps, needs homing) | None unless encoders are added | Built-in encoders |
+| Usable range | Shoulder ±2°, elbow ±3° with the arm upright | Full CAD range | Full range |
+| Best for | First steps in ROS, URDF, sim-to-real, RL loops | Point-to-point reaching | Teleoperation, imitation learning, real manipulation |
+
+To be clear about the trade-off: the SO-101 is the more capable arm. TX001 is a starter platform that costs well under half as much, and the analysis below shows exactly where that budget runs out and what the gearing upgrade buys back.
 
 **Build cost** (typical retail prices):
 

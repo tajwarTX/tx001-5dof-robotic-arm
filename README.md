@@ -6,9 +6,9 @@ Every part in this repo is original: the link geometry, the motor housings, the 
 
 <p align="center">
   <img src="docs/images/hero-home.png" width="45%" alt="TX001 at its upright home pose with the straight probe">
-  <img src="docs/images/hero-reach.png" width="45%" alt="TX001 in a reaching pose with the probe pointing at the work surface">
+  <img src="docs/images/hero-reach.png" width="45%" alt="TX001 in its current assembly pose with the straight probe">
 </p>
-<p align="center"><sub>Fusion 360 renders of the full assembly with the straight ball-tip probe: home pose (left) and a reaching pose (right).</sub></p>
+<p align="center"><sub>Fusion 360 renders of the full assembly with the straight ball-tip probe: home pose (left) and the current assembly pose (right).</sub></p>
 
 | | |
 |---|---|

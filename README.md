@@ -5,8 +5,8 @@
 Every part in this repo is original: the link geometry, the motor housings, the magnet-located covers, the ball-tip probe and the print layouts. Nothing is a remix of an existing arm. The motors are $3 hobby steppers: all five, with drivers, cost about $15.
 
 <p align="center">
-  <img src="docs/images/hero-home.png" width="45%" alt="TX001 at its upright home pose with the straight probe">
-  <img src="docs/images/hero-reach.png" width="45%" alt="TX001 in its current assembly pose with the straight probe">
+  <img src="docs/images/tx001-home-pose.png" width="45%" alt="TX001 at its upright home pose with the straight probe">
+  <img src="docs/images/tx001-assembly-pose.png" width="45%" alt="TX001 in its current assembly pose with the straight probe">
 </p>
 <p align="center"><sub>Fusion 360 renders of the full assembly with the straight ball-tip probe: home pose (left) and the current assembly pose (right).</sub></p>
 
@@ -184,7 +184,7 @@ Materials: PLA with E = 3.0 GPa, ν = 0.36, yield 35 MPa (custom material). Base
 - **Links 2 and 5 were not stress-tested.** Their meshes fail on sub-micron CAD slivers left by earlier operations. The studies are set up and will run once the simulation copies are cleaned.
 - **Static only.** No impact, fatigue, creep or acceleration loads.
 
-All 18 high-resolution result images (2912 × 1500; safety factor, von Mises stress and displacement for each solved part) and a combined overview sheet are in [`docs/images/stress`](docs/images/stress). The full report is [`docs/stress-and-print-report.pdf`](docs/stress-and-print-report.pdf).
+All 18 high-resolution result images (2912 × 1500; safety factor, von Mises stress and displacement for each solved part) and a combined overview sheet are in [`docs/images/stress`](docs/images/stress). The full engineering report is [`docs/TX001-design-report.pdf`](docs/TX001-design-report.pdf).
 
 ---
 
@@ -215,7 +215,7 @@ print/
 ├── parts/    16 × STL, one per printed body, already oriented
 └── sls/      Base, base cover, main body ring for an SLS service
 docs/
-├── stress-and-print-report.pdf
+├── TX001-design-report.pdf
 └── images/   renders, torque chart, 18 stress result images
 ```
 

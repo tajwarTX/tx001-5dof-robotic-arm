@@ -127,7 +127,7 @@ These limits give a small reachable ring near the top of the arm, about 4 to 6 c
 
 ### Stress analysis (Fusion 360 static stress)
 
-Each printed part was tested in its own Fusion file with a linear static study. Loads come from the mass budget above: dead load beyond the part, the motor's 34 mN·m reacting on its mount, and a contact force at the tool. Safety factor = yield strength ÷ peak von Mises stress.
+Each printed part was tested in its own Fusion file with a linear static study. Loads come from the mass budget above: dead load beyond the part, the motor's 34 mN·m reacting on its mount, and a contact force at the tool. Safety factor = yield strength ÷ peak von Mises stress. Assumptions: parts modelled as solid with isotropic PLA properties; linear static loading.
 
 Materials: PLA with E = 3.0 GPa, ν = 0.36, yield 35 MPa (custom material). Base in Fusion's PA 12 (PA 2200) with E = 1.49 GPa, yield 27.5 MPa.
 

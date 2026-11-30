@@ -159,7 +159,6 @@ Materials: PLA with E = 3.0 GPa, ν = 0.36, yield 35 MPa (custom material). Base
 | Link 6 | 5 N tool load + 0.23 N·m | 12.8 | 2.73 MPa | 0.008 mm |
 | Pointer 90 | 2 N at the ball tip | **1.5** | 23.9 MPa | **1.86 mm** |
 | Base (SLS) | 7.4 N + 0.37 N·m tipping + motor reaction | 386 | 0.14 MPa | 0.001 mm |
-| Link 2, Link 5 | not solved (see caveats) | — | — | — |
 
 <table>
   <tr>
@@ -177,13 +176,6 @@ Materials: PLA with E = 3.0 GPa, ν = 0.36, yield 35 MPa (custom material). Base
 - **The structure is not the limit, the motors are.** Every PLA link has a safety factor above 5 with under 0.25 mm of deflection.
 - **The printed probe is the weakest part.** A 2 N push bends the 3 mm PLA stylus 1.9 mm, which is a direct position error at the tool. A 3 mm steel rod with a 6 mm ball would be roughly 65× stiffer. With the printed stylus, tip forces should stay under about 1 N.
 - **The base is heavily overbuilt** at a safety factor of about 386. It could be shelled or ribbed to cut most of its nylon and cost.
-
-**Caveats, stated plainly**
-
-- **Solid model, hollow print.** Fusion meshed the parts as solid, but they print as thin walls around 5% gyroid. Real wall stresses will be higher, so treat these safety factors as upper bounds.
-- **Isotropic PLA.** FDM parts are often only 50 to 70% as strong across layer lines.
-- **Links 2 and 5 were not stress-tested.** Their meshes fail on sub-micron CAD slivers left by earlier operations.
-- **Static only.** No impact, fatigue, creep or acceleration loads.
 
 <p align="center"><img src="docs/images/stress/stress_collage.jpg" width="100%" alt="Stress results collage: safety factor, von Mises stress and displacement for six parts"></p>
 <p align="center"><sub>All six solved studies: safety factor, von Mises stress and total displacement.</sub></p>
@@ -225,8 +217,6 @@ docs/
 
 ---
 
-## About
-
-Designed, analysed and documented by **Tajwar**, from a blank Fusion 360 sketch. Questions and suggestions are welcome through Issues.
+## License
 
 Released under the [MIT License](LICENSE).

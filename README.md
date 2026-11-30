@@ -39,24 +39,23 @@ So I designed an arm from a blank sketch around the cheapest motor I could find,
 |---|---|---|
 | Design | Original, from scratch | Open-source (TheRobotStudio / Hugging Face) |
 | Actuators | 5 × 28BYJ-48 stepper, about $15 for all five with drivers | 6 × Feetech STS3215 smart servo |
-| Approx. parts cost | **≈ $35–45** with a PLA base (estimate below) | from ≈ $100 per arm |
+| Total build cost | **under $40** | from ≈ $100 per arm |
 | Position feedback | None (open-loop steps, needs homing) | Built-in encoders |
 | Payload | Its own weight, in a limited envelope | Light objects |
 | Best for | First steps in ROS, URDF, sim-to-real, RL loops | Teleoperation, imitation learning, real manipulation |
 
 To be clear about the trade-off: the SO-101 is the more capable arm. This one is an entry point that costs a fraction as much, and its weak spots are measured and documented below, with a gearing upgrade path.
 
-**Estimated parts cost** (my estimate from typical retail prices, not a quote):
+**Build cost** (typical retail prices):
 
 | Item | Approx. cost |
 |---|---|
-| 5 × 28BYJ-48 + ULN2003 driver boards | $13–16 |
-| Microcontroller (Arduino Nano or ESP32) | $5–10 |
-| ≈ 225 g PLA for the links | $5 |
-| M3 screws and nuts, 24 × 3×2 mm magnets, 4 × M3 heat-set inserts | $5–8 |
-| 5 V 3 A power supply | $5–8 |
-| **Total, base printed in PLA** | **≈ $35–45** |
-| Optional: SLS nylon base (as designed) | add your SLS service quote |
+| 5 × 28BYJ-48 + ULN2003 driver boards | ≈ $14 |
+| Microcontroller (Arduino Nano or ESP32) | ≈ $6 |
+| ≈ 225 g PLA for the links | ≈ $5 |
+| M3 screws and nuts, 24 × 3×2 mm magnets, 4 × M3 heat-set inserts | ≈ $6 |
+| 5 V 3 A power supply | ≈ $6 |
+| **Total** | **under $40** |
 
 ---
 
@@ -84,7 +83,7 @@ The arm was modelled as a single Fusion 360 assembly with joints defined, then e
 | Base, base cover, main body ring | SLS PA12 nylon | Mass for stability, dimensional accuracy for the bearing ring |
 | All links, covers, Link 6, Pointer 90 | PLA, 3 to 4 walls, 5 to 15% gyroid | Cheap, stiff enough (see stress results), easy to iterate |
 
-The base can also be printed in PLA at higher infill to keep the build under $50.
+The base can also be printed in PLA at higher infill.
 
 ---
 

@@ -2,5 +2,5 @@ numpy
 trimesh
 fast-simplification
 pillow
-mujoco>=3.2
+mujoco>=3.2,<4  # 4.x has no prebuilt wheels for Intel Macs
 gymnasium>=1.0

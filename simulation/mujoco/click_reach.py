@@ -1,17 +1,22 @@
-"""Point-and-click reaching: double-click inside the square pad and the arm goes there.
+"""Move the probe tip anywhere in 3D: drag the green ball, and the arm follows it.
 
     mjpython click_reach.py           # macOS (python on Linux/Windows)
     mjpython click_reach.py --stock   # real 28BYJ-48 torque (tiny reachable area)
 
 Controls in the viewer:
-    double-click on the pad   set a new target (green ball); the probe tip goes there
-    Up / Down arrow           raise / lower the pad by 2 cm
-    H                         return to home
+    Mouse, drag the green ball:
+        double-click the ball to grab it, then
+        Ctrl + right-drag          move it up/down and sideways (in the screen plane)
+        Ctrl + Shift + right-drag  move it across the table (horizontal plane)
+    Arrow keys                     move the ball 1 cm in X / Y
+    W / S                          move the ball 1 cm up / down
+    H                              return to home
 
-The arm solves inverse kinematics for the probe tip (damped least squares with
-random restarts, rejecting self-colliding solutions), then moves there through
-the same stepper motion profile as the rest of the sim. By default the motors
-get 2 N*m so every point on the pad can be held.
+The blue wire box is the 3D workspace (40 x 40 cm, 3 to 39 cm high). The arm
+solves inverse kinematics for the probe tip (damped least squares, preferring
+collision-free solutions) whenever the ball moves, then drives there through the
+same stepper motion profile as the rest of the sim. By default the motors get
+2 N*m so every point in the box can be held.
 """
 import argparse
 import time
@@ -22,23 +27,39 @@ import numpy as np
 
 from tx001_env import SCENE, MotionProfile
 
-PAD_HALF = 0.20          # m, half-width of the clickable square
-PAD_Z0, PAD_STEP = 0.15, 0.02
-PAD_ZMIN, PAD_ZMAX = 0.03, 0.39
-KEY_UP, KEY_DOWN, KEY_H = 265, 264, 72
+PAD_HALF = 0.20          # m, half-width of the workspace box
+ZMIN, ZMAX = 0.03, 0.39
+STEP = 0.01
+KEY_RIGHT, KEY_LEFT, KEY_DOWN, KEY_UP = 262, 263, 264, 265
+KEY_W, KEY_S, KEY_H = 87, 83, 72
+BOX_LO = np.array([-PAD_HALF, -PAD_HALF, ZMIN])
+BOX_HI = np.array([PAD_HALF, PAD_HALF, ZMAX])
 
 
 def build_model(stock):
     spec = mujoco.MjSpec.from_file(SCENE)
     world = spec.worldbody
-    pad = world.add_body(name="pad", mocap=True, pos=[0, 0, PAD_Z0])
-    pad.add_geom(name="pad", type=mujoco.mjtGeom.mjGEOM_BOX, size=[PAD_HALF, PAD_HALF, 0.0005],
-                 rgba=[0.2, 0.6, 1.0, 0.18], contype=0, conaffinity=0)
-    for sx, sy, hx, hy in [(0, 1, PAD_HALF, 0.0015), (0, -1, PAD_HALF, 0.0015),
-                           (1, 0, 0.0015, PAD_HALF), (-1, 0, 0.0015, PAD_HALF)]:
-        pad.add_geom(type=mujoco.mjtGeom.mjGEOM_BOX, size=[hx, hy, 0.001],
-                     pos=[sx * PAD_HALF, sy * PAD_HALF, 0], rgba=[0.2, 0.6, 1.0, 0.9],
-                     contype=0, conaffinity=0)
+    # wireframe of the 3D workspace
+    box = world.add_body(name="workspace")
+    c = (BOX_LO + BOX_HI) / 2
+    h = (BOX_HI - BOX_LO) / 2
+    w = 0.0012
+    for axis in range(3):
+        for a in (-1, 1):
+            for b in (-1, 1):
+                pos = c.copy()
+                others = [i for i in range(3) if i != axis]
+                pos[others[0]] += a * h[others[0]]
+                pos[others[1]] += b * h[others[1]]
+                size = [w, w, w]
+                size[axis] = h[axis]
+                box.add_geom(type=mujoco.mjtGeom.mjGEOM_BOX, size=size, pos=pos,
+                             rgba=[0.2, 0.6, 1.0, 0.5], contype=0, conaffinity=0)
+    # a bigger target ball that is easy to grab with the mouse
+    for g in spec.geoms:
+        if g.parent.name == "target":
+            g.size = [0.012, 0, 0]
+            g.rgba = [0.1, 0.9, 0.2, 0.8]
     model = spec.compile()
     if not stock:
         model.actuator_forcerange[:] = [-2.0, 2.0]
@@ -53,8 +74,9 @@ class IK:
         self.m = model
         self.d = mujoco.MjData(model)
         self.tip = model.site("probe_tip").id
-        self.lo = np.where(model.jnt_limited, model.jnt_range[:, 0], -np.pi)
-        self.hi = np.where(model.jnt_limited, model.jnt_range[:, 1], np.pi)
+        # continuous joints (base yaw, wrist roll) may turn one full revolution each way
+        self.lo = np.where(model.jnt_limited, model.jnt_range[:, 0], -2 * np.pi)
+        self.hi = np.where(model.jnt_limited, model.jnt_range[:, 1], 2 * np.pi)
         self.home = model.key("home").qpos.copy()
         self.rng = np.random.default_rng(0)
 
@@ -79,13 +101,14 @@ class IK:
         mujoco.mj_forward(m, d)
         return q, float(np.linalg.norm(target - d.site_xpos[self.tip])), d.ncon
 
-    def solve(self, target, q_now):
-        seeds = [q_now, self.home] + [self.rng.uniform(self.lo, self.hi) for _ in range(12)]
+    def solve(self, target, q_now, restarts=12):
+        seeds = [q_now, self.home] + [self.rng.uniform(np.maximum(self.lo, -np.pi), np.minimum(self.hi, np.pi))
+                                      for _ in range(restarts)]
         best = None
         for s in seeds:
             q, err, ncon = self._solve_from(s.copy(), target)
             # prefer collision-free, then accurate, then a short move
-            score = (ncon > 0, round(err, 3), np.abs(q - q_now).sum())
+            score = (ncon > 0, int(err / 0.003), np.abs(q - q_now).sum())  # 3 mm bins
             if best is None or score < best[0]:
                 best = (score, q, err, ncon)
         return best[1], best[2], best[3]
@@ -99,47 +122,55 @@ def main():
     model = build_model(args.stock)
     data = mujoco.MjData(model)
     mujoco.mj_resetDataKeyframe(model, data, model.key("home").id)
-    pad_body = model.body("pad").id
-    pad_mocap = model.body("pad").mocapid[0]
     target_mocap = model.body("target").mocapid[0]
     ik = IK(model)
     profile = MotionProfile(model.nu, vmax=1.0, amax=2.0)
     profile.reset(data.qpos)
     goal = data.qpos.copy()
     mujoco.mj_forward(model, data)
-    data.mocap_pos[target_mocap] = data.site_xpos[ik.tip]
+    data.mocap_pos[target_mocap] = np.clip(data.site_xpos[ik.tip], BOX_LO, BOX_HI)
+    solved_for = None
+    last_report = 0.0
 
     keys = []
     viewer = mujoco.viewer.launch_passive(model, data, key_callback=keys.append)
-    print("Double-click on the blue pad to send the arm there. Up/Down moves the pad, H goes home.")
+    print("Drag the green ball: double-click it, then Ctrl + right-drag (Ctrl + Shift +")
+    print("right-drag moves it across the table). Arrows / W / S nudge it 1 cm. H goes home.")
     dt = model.opt.timestep
     with viewer:
         while viewer.is_running():
             frame_start = time.time()
             with viewer.lock():
+                tgt = data.mocap_pos[target_mocap]
                 # keyboard
                 while keys:
                     k = keys.pop(0)
-                    z = data.mocap_pos[pad_mocap][2]
-                    if k == KEY_UP:
-                        data.mocap_pos[pad_mocap][2] = min(PAD_ZMAX, z + PAD_STEP)
-                    elif k == KEY_DOWN:
-                        data.mocap_pos[pad_mocap][2] = max(PAD_ZMIN, z - PAD_STEP)
+                    step = {KEY_RIGHT: (STEP, 0, 0), KEY_LEFT: (-STEP, 0, 0),
+                            KEY_UP: (0, STEP, 0), KEY_DOWN: (0, -STEP, 0),
+                            KEY_W: (0, 0, STEP), KEY_S: (0, 0, -STEP)}.get(k)
+                    if step is not None:
+                        tgt += step
                     elif k == KEY_H:
-                        goal = ik.home.copy()
-                        data.mocap_pos[target_mocap] = (0, 0, -1)
-                # mouse: a double-click on the pad selects it; turn that into a target
-                if viewer.perturb.select == pad_body:
-                    hit = data.xpos[pad_body] + data.xmat[pad_body].reshape(3, 3) @ viewer.perturb.localpos
-                    hit[2] = data.mocap_pos[pad_mocap][2]
-                    viewer.perturb.select = 0
-                    viewer.perturb.active = 0
-                    data.mocap_pos[target_mocap] = hit
-                    goal, err, ncon = ik.solve(hit, data.qpos.copy())
-                    print("target (%.0f, %.0f, %.0f) mm -> %s" % (
-                        *(hit * 1000),
-                        "reachable" if err < 0.002 and not ncon else
-                        "closest reachable point, %.0f mm away" % (err * 1000)))
+                        ik.d.qpos[:] = ik.home
+                        mujoco.mj_kinematics(model, ik.d)
+                        tgt[:] = ik.d.site_xpos[ik.tip]
+                # (dragging the ball moves the mocap target directly)
+                np.clip(tgt, BOX_LO, BOX_HI, out=tgt)
+
+                # re-solve whenever the target has moved
+                if solved_for is None or np.linalg.norm(tgt - solved_for) > 5e-4:
+                    q, err, ncon = ik.solve(tgt.copy(), goal.copy(), restarts=0)
+                    if err > 0.003 or ncon:
+                        q, err, ncon = ik.solve(tgt.copy(), data.qpos.copy())
+                    goal = q
+                    solved_for = tgt.copy()
+                    if time.time() - last_report > 0.5:
+                        last_report = time.time()
+                        print("target (%4.0f, %4.0f, %4.0f) mm  %s" % (
+                            *(tgt * 1000),
+                            "reachable" if err < 0.002 and not ncon else
+                            "out of reach, going to the closest point (%.0f mm short)" % (err * 1000)))
+
                 sim_end = data.time + 1.0 / 60.0
                 while data.time < sim_end:
                     data.ctrl[:] = profile.step_position(goal, dt)

@@ -17,13 +17,14 @@ Every part in this repo is original: the link geometry, the motor housings, the 
 | **Structure** | 16 PLA parts (FDM) + 3 SLS PA12 nylon base parts |
 | **Mass** | ≈ 835 g, of which 175 g is motors |
 | **Tool** | Interchangeable ball-tip probes: straight (on-axis) and "Pointer 90" (45 mm offset) |
-| **Status** | CAD complete, stress-tested, print files ready |
+| **Status** | CAD complete, stress-tested, print files ready, URDF + MuJoCo model with an RL reach task |
 
 ### Engineering highlights
 
 - **Designed from a blank sketch.** Full parametric assembly in Fusion 360 with defined joints: 19 custom parts, magnet-located covers, heat-set tool flange and a custom ball-tip probe.
 - **Sized with numbers, not guesses.** Mass budget for every part and a joint-space sweep that produces ROS joint limits.
 - **Validated with FEA.** Fusion 360 static stress on six parts with load cases derived from the mass budget and motor loads. Every PLA link holds a safety factor above 5 with under 0.25 mm deflection.
+- **Simulation-ready.** A script turns the Fusion assembly into a ROS 2 URDF package and a MuJoCo model with CAD-exact joint frames and inertias, a 28BYJ-48 motor model and a Gymnasium reach task for reinforcement learning.
 - **Built to be made.** Print orientations chosen by an automated support-volume search over about 190 directions per part, delivered as ready-to-slice 3MF plates.
 
 ---
@@ -162,6 +163,74 @@ Materials: PLA with E = 3.0 GPa, ν = 0.36, yield 35 MPa (custom material). Base
 
 All 18 high-resolution result images (2912 × 1500; safety factor, von Mises stress and displacement for each solved part) and a combined overview sheet are in [`docs/images/stress`](docs/images/stress). The full engineering report is [`docs/TX001-design-report.pdf`](docs/TX001-design-report.pdf).
 
+## Simulation
+
+The arm runs in **MuJoCo** (native on macOS, Linux and Windows) and in **ROS 2 / RViz** from one URDF. Both are generated straight from the Fusion 360 assembly, so the sim is the CAD, not a hand-built approximation.
+
+<p align="center">
+  <img src="docs/images/sim-mujoco-tour.gif" width="48%" alt="TX001 in MuJoCo moving through a tour of poses with stepper-style motion profiles">
+  <img src="docs/images/sim-mujoco-collision.png" width="48%" alt="TX001 collision geometry in MuJoCo: one convex hull per printed part and motor">
+</p>
+<p align="center"><sub>Left: the MuJoCo model following trapezoidal stepper motion profiles. Right: collision geometry, one convex hull per printed part and motor.</sub></p>
+
+**From CAD to sim.** [`fusion_export.py`](simulation/tools/fusion_export.py) runs inside Fusion 360 and writes every part's mesh in assembly coordinates, its exact mass properties, and the origin, axis and limits of each revolute joint. [`build_models.py`](simulation/tools/build_models.py) then groups the 64 parts into six rigid links and writes the URDF, the MuJoCo model and decimated visual and collision meshes.
+
+| | |
+|---|---|
+| **Kinematics** | Link frames sit on the CAD joint axes and are parallel to the CAD frame at zero, so a joint angle in sim is the same number as in Fusion. URDF and MuJoCo forward kinematics agree to machine precision. |
+| **Mass and inertia** | Masses from the mass budget (total 834.8 g); inertia tensors from Fusion's exact solid geometry, scaled part by part to that mass. |
+| **Actuators** | Each joint is a stiff position servo capped at the 28BYJ-48's 34 mN·m, with 64:1 gear-train friction and reflected rotor inertia, so the simulated arm can hold the same poses the real motors can, and no more. |
+| **Collision** | One convex hull per printed part and motor; self-collision between non-adjacent links is on. |
+| **Tool frame** | `probe_tip` at the centre of the Pointer 90 ball, 45 mm off the roll axis and 9.5 mm above the flange. |
+
+| Joint | Axis | Range | Notes |
+|---|---|---|---|
+| `base_yaw` | Z | continuous | |
+| `shoulder_pitch` | X | −115° to +101° | CAD limits |
+| `elbow_pitch` | X | −147° to +147° | CAD limits |
+| `wrist_pitch` | X | −30° to +200° | from the CAD interference sweep; +95° stands the wrist upright (`home` keyframe) |
+| `wrist_roll` | tool axis | continuous | |
+
+### Run it
+
+**MuJoCo** (no ROS needed):
+
+```bash
+pip install -r simulation/mujoco/requirements.txt
+cd simulation/mujoco
+python -m mujoco.viewer --mjcf=scene.xml   # interactive viewer with joint sliders
+mjpython demo.py                            # tour of poses (use python on Linux/Windows)
+mjpython demo.py --reach                    # reach random targets
+```
+
+**ROS 2** (Humble or newer):
+
+```bash
+cp -r simulation/tx001_description ~/ros2_ws/src/
+cd ~/ros2_ws && colcon build --packages-select tx001_description && source install/setup.bash
+ros2 launch tx001_description display.launch.py
+```
+
+### Reinforcement learning
+
+[`tx001_env.py`](simulation/mujoco/tx001_env.py) registers a Gymnasium environment, `TX001Reach-v0`: move the probe tip onto a target point.
+
+- **Actions** are joint velocity commands that pass through the same trapezoidal speed and acceleration limits a stepper driver applies, so a trained policy sends commands the real motors can follow.
+- **Targets** are sampled from poses the motors can hold with a 2× torque margin, computed from the model's own gravity torques, so every episode is solvable on the real arm.
+- **Stalls** (a joint lagging its command by more than 3°, the sim's version of a stepper skipping steps) end the episode with a penalty, which teaches the policy to keep the arm balanced.
+- Runs at over 1,000 control steps per second on one CPU core.
+
+```python
+import gymnasium as gym
+import tx001_env  # registers TX001Reach-v0
+
+env = gym.make("TX001Reach-v0")
+obs, info = env.reset(seed=0)
+obs, reward, terminated, truncated, info = env.step(env.action_space.sample())
+```
+
+To regenerate everything after a CAD change, run `fusion_export.py` in Fusion, then `python simulation/tools/build_models.py --stl-dir <export>/stl` and `MUJOCO_GL=egl python simulation/tools/render_previews.py`.
+
 ---
 
 ## Printing
@@ -190,9 +259,13 @@ print/
 ├── plates/   6 × 3MF, parts pre-oriented and laid out, ready to slice
 ├── parts/    16 × STL, one per printed body, already oriented
 └── sls/      Base, base cover, main body ring for an SLS service
+simulation/
+├── tx001_description/   ROS 2 package: URDF, visual and collision meshes, RViz launch
+├── mujoco/              MuJoCo model and scene, demo, Gymnasium reach environment
+└── tools/               Fusion 360 export script and the model generator
 docs/
 ├── TX001-design-report.pdf
-└── images/   renders, 18 stress result images, stress collage
+└── images/   renders, simulation previews, 18 stress result images, stress collage
 ```
 
 ---

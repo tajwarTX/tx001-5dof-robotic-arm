@@ -1,0 +1,6 @@
+numpy
+trimesh
+fast-simplification
+pillow
+mujoco>=3.2
+gymnasium>=1.0

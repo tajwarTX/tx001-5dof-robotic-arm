@@ -4,6 +4,8 @@
     mjpython click_reach.py --stock   # real 28BYJ-48 torque (tiny reachable area)
 
 Controls in the viewer:
+    Left double-click anywhere      send the tip to the point under the cursor, at the
+                                   green ball's current height (W / S change the height)
     Mouse, drag the green ball:
         double-click the ball to grab it, then
         Ctrl + right-drag          move it up/down and sideways (in the screen plane)
@@ -55,6 +57,11 @@ def build_model(stock):
                 size[axis] = h[axis]
                 box.add_geom(type=mujoco.mjtGeom.mjGEOM_BOX, size=size, pos=pos,
                              rgba=[0.2, 0.6, 1.0, 0.5], contype=0, conaffinity=0)
+    # an invisible, clickable sheet just above the floor: a double-click on it
+    # tells us where the cursor ray meets the ground
+    click = world.add_body(name="click_floor", pos=[0, 0, 0.0005])
+    click.add_geom(type=mujoco.mjtGeom.mjGEOM_BOX, size=[1.5, 1.5, 0.0005],
+                   rgba=[1, 1, 1, 0.004], contype=0, conaffinity=0)
     # a bigger target ball that is easy to grab with the mouse
     for g in spec.geoms:
         if g.parent.name == "target":
@@ -114,6 +121,24 @@ class IK:
         return best[1], best[2], best[3]
 
 
+def camera_eye(cam):
+    az, el = np.radians(cam.azimuth), np.radians(cam.elevation)
+    forward = np.array([np.cos(el) * np.cos(az), np.cos(el) * np.sin(az), np.sin(el)])
+    return np.array(cam.lookat) - cam.distance * forward
+
+
+def ray_to_height(cam, floor_hit, z):
+    """Point on the line from the camera through floor_hit that sits at height z."""
+    eye = camera_eye(cam)
+    d = floor_hit - eye
+    if abs(d[2]) < 1e-6:
+        return np.array([floor_hit[0], floor_hit[1], z])
+    s = (z - eye[2]) / d[2]
+    if s <= 0:
+        return np.array([floor_hit[0], floor_hit[1], z])
+    return eye + s * d
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--stock", action="store_true", help="use the real 28BYJ-48 torque")
@@ -123,6 +148,8 @@ def main():
     data = mujoco.MjData(model)
     mujoco.mj_resetDataKeyframe(model, data, model.key("home").id)
     target_mocap = model.body("target").mocapid[0]
+    click_body = model.body("click_floor").id
+    target_body = model.body("target").id
     ik = IK(model)
     profile = MotionProfile(model.nu, vmax=1.0, amax=2.0)
     profile.reset(data.qpos)
@@ -134,8 +161,9 @@ def main():
 
     keys = []
     viewer = mujoco.viewer.launch_passive(model, data, key_callback=keys.append)
-    print("Drag the green ball: double-click it, then Ctrl + right-drag (Ctrl + Shift +")
-    print("right-drag moves it across the table). Arrows / W / S nudge it 1 cm. H goes home.")
+    print("Left double-click anywhere to send the tip there (at the green ball's height;")
+    print("W / S raise or lower it). Arrows nudge 1 cm, H goes home. Ctrl + right-drag on")
+    print("the ball moves it freely.")
     dt = model.opt.timestep
     with viewer:
         while viewer.is_running():
@@ -154,6 +182,15 @@ def main():
                         ik.d.qpos[:] = ik.home
                         mujoco.mj_kinematics(model, ik.d)
                         tgt[:] = ik.d.site_xpos[ik.tip]
+                # mouse: left double-click selects whatever is under the cursor
+                sel = viewer.perturb.select
+                if sel > 0 and sel != target_body:
+                    hit = data.xpos[sel] + data.xmat[sel].reshape(3, 3) @ viewer.perturb.localpos
+                    viewer.perturb.select = 0
+                    viewer.perturb.active = 0
+                    if sel == click_body:
+                        # slide along the cursor ray to the ball's current height
+                        tgt[:] = ray_to_height(viewer.cam, hit, tgt[2])
                 # (dragging the ball moves the mocap target directly)
                 np.clip(tgt, BOX_LO, BOX_HI, out=tgt)
 

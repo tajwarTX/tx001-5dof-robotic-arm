@@ -201,6 +201,7 @@ cd simulation/mujoco
 python -m mujoco.viewer --mjcf=scene.xml   # interactive viewer with joint sliders
 mjpython demo.py                            # tour of poses (use python on Linux/Windows)
 mjpython demo.py --full-range               # every joint across its range, with stronger motors
+mjpython click_reach.py                     # double-click anywhere on the pad and the probe tip goes there
 mjpython demo.py --reach                    # reach random targets
 ```
 

@@ -4,17 +4,18 @@
     mjpython click_reach.py --stock   # real 28BYJ-48 torque (tiny reachable area)
 
 Controls in the viewer:
-    Left double-click anywhere      send the tip to the point under the cursor, at the
-                                   green ball's current height (W / S change the height)
+    Left double-click on the floor  send the tip above that spot, at the current height
+                                   (a green line and dot show where the target sits)
+    W / S                          raise / lower the target 1 cm
     Mouse, drag the green ball:
         double-click the ball to grab it, then
         Ctrl + right-drag          move it up/down and sideways (in the screen plane)
         Ctrl + Shift + right-drag  move it across the table (horizontal plane)
     Arrow keys                     move the ball 1 cm in X / Y
-    W / S                          move the ball 1 cm up / down
     H                              return to home
 
-The blue wire box is the 3D workspace (40 x 40 cm, 3 to 39 cm high). The arm
+The blue wire box is the 3D workspace (30 x 30 cm, 8 to 32 cm high); every point
+inside it is reachable without self-collision. The arm
 solves inverse kinematics for the probe tip (damped least squares, preferring
 collision-free solutions) whenever the ball moves, then drives there through the
 same stepper motion profile as the rest of the sim. By default the motors get
@@ -29,8 +30,8 @@ import numpy as np
 
 from tx001_env import SCENE, MotionProfile
 
-PAD_HALF = 0.20          # m, half-width of the workspace box
-ZMIN, ZMAX = 0.03, 0.39
+PAD_HALF = 0.15          # m, half-width of the workspace box
+ZMIN, ZMAX = 0.08, 0.32
 STEP = 0.01
 KEY_RIGHT, KEY_LEFT, KEY_DOWN, KEY_UP = 262, 263, 264, 265
 KEY_W, KEY_S, KEY_H = 87, 83, 72
@@ -62,6 +63,12 @@ def build_model(stock):
     click = world.add_body(name="click_floor", pos=[0, 0, 0.0005])
     click.add_geom(type=mujoco.mjtGeom.mjGEOM_BOX, size=[1.5, 1.5, 0.0005],
                    rgba=[1, 1, 1, 0.004], contype=0, conaffinity=0)
+    # floor dot and vertical line under the target, so its height is easy to read
+    marker = world.add_body(name="marker", mocap=True)
+    marker.add_geom(name="marker_dot", type=mujoco.mjtGeom.mjGEOM_CYLINDER, size=[0.008, 0.0006, 0],
+                    pos=[0, 0, 0.0006], rgba=[0.1, 0.9, 0.2, 0.9], contype=0, conaffinity=0)
+    marker.add_geom(name="marker_line", type=mujoco.mjtGeom.mjGEOM_CYLINDER, size=[0.0012, 0.1, 0],
+                    pos=[0, 0, 0.1], rgba=[0.1, 0.9, 0.2, 0.6], contype=0, conaffinity=0)
     # a bigger target ball that is easy to grab with the mouse
     for g in spec.geoms:
         if g.parent.name == "target":
@@ -121,24 +128,6 @@ class IK:
         return best[1], best[2], best[3]
 
 
-def camera_eye(cam):
-    az, el = np.radians(cam.azimuth), np.radians(cam.elevation)
-    forward = np.array([np.cos(el) * np.cos(az), np.cos(el) * np.sin(az), np.sin(el)])
-    return np.array(cam.lookat) - cam.distance * forward
-
-
-def ray_to_height(cam, floor_hit, z):
-    """Point on the line from the camera through floor_hit that sits at height z."""
-    eye = camera_eye(cam)
-    d = floor_hit - eye
-    if abs(d[2]) < 1e-6:
-        return np.array([floor_hit[0], floor_hit[1], z])
-    s = (z - eye[2]) / d[2]
-    if s <= 0:
-        return np.array([floor_hit[0], floor_hit[1], z])
-    return eye + s * d
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--stock", action="store_true", help="use the real 28BYJ-48 torque")
@@ -150,6 +139,8 @@ def main():
     target_mocap = model.body("target").mocapid[0]
     click_body = model.body("click_floor").id
     target_body = model.body("target").id
+    marker_mocap = model.body("marker").mocapid[0]
+    line_geom = model.geom("marker_line").id
     ik = IK(model)
     profile = MotionProfile(model.nu, vmax=1.0, amax=2.0)
     profile.reset(data.qpos)
@@ -161,9 +152,8 @@ def main():
 
     keys = []
     viewer = mujoco.viewer.launch_passive(model, data, key_callback=keys.append)
-    print("Left double-click anywhere to send the tip there (at the green ball's height;")
-    print("W / S raise or lower it). Arrows nudge 1 cm, H goes home. Ctrl + right-drag on")
-    print("the ball moves it freely.")
+    print("Left double-click on the floor inside the blue box to send the tip above that")
+    print("spot. W / S raise / lower the target, arrows nudge it 1 cm, H goes home.")
     dt = model.opt.timestep
     with viewer:
         while viewer.is_running():
@@ -189,10 +179,13 @@ def main():
                     viewer.perturb.select = 0
                     viewer.perturb.active = 0
                     if sel == click_body:
-                        # slide along the cursor ray to the ball's current height
-                        tgt[:] = ray_to_height(viewer.cam, hit, tgt[2])
+                        # floor spot under the cursor, keeping the current height
+                        tgt[0], tgt[1] = hit[0], hit[1]
                 # (dragging the ball moves the mocap target directly)
                 np.clip(tgt, BOX_LO, BOX_HI, out=tgt)
+                data.mocap_pos[marker_mocap] = (tgt[0], tgt[1], 0.0)
+                model.geom_size[line_geom][1] = tgt[2] / 2
+                model.geom_pos[line_geom][2] = tgt[2] / 2
 
                 # re-solve whenever the target has moved
                 if solved_for is None or np.linalg.norm(tgt - solved_for) > 5e-4:

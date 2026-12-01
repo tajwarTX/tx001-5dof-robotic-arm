@@ -196,10 +196,11 @@ The arm runs in **MuJoCo** (native on macOS, Linux and Windows) and in **ROS 2 /
 **MuJoCo** (no ROS needed):
 
 ```bash
-pip install -r simulation/mujoco/requirements.txt
+pip install -r simulation/mujoco/requirements.txt   # Python 3.10+
 cd simulation/mujoco
 python -m mujoco.viewer --mjcf=scene.xml   # interactive viewer with joint sliders
 mjpython demo.py                            # tour of poses (use python on Linux/Windows)
+mjpython demo.py --full-range               # every joint across its range, with stronger motors
 mjpython demo.py --reach                    # reach random targets
 ```
 

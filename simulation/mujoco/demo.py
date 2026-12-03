@@ -4,9 +4,7 @@ The arm tours a set of poses through stepper-style motion profiles, then
 repeats. On macOS run it with ``mjpython demo.py`` (ships with the mujoco
 package); on Linux and Windows ``python demo.py`` works.
 
-    python demo.py            # tour of poses the 28BYJ-48s can hold
-    python demo.py --full-range   # every joint across its range, with motors
-                                  # strong enough to hold any pose
+    python demo.py            # every joint across its range
     python demo.py --reach    # reach random targets (the RL task, solved by
                               # driving to a known joint solution)
 """
@@ -21,17 +19,6 @@ from tx001_env import SCENE, MotionProfile, TX001ReachEnv
 
 # joint offsets from home, degrees: yaw, shoulder, elbow, wrist pitch, roll
 TOUR = [
-    (0, 0, 0, 0, 0),
-    (90, 0, 0, -30, 180),
-    (90, 2, 2, 0, 180),
-    (-90, -2, -2, 15, 0),
-    (-90, 0, 0, 30, -180),
-    (0, 0, 3, -15, 0),
-    (0, 0, 0, 0, 0),
-]
-
-# full-range tour (needs --full-range: stock motors cannot hold these poses)
-FULL_TOUR = [
     (0, 0, 0, 0, 0),
     (120, 0, 0, 0, 0),
     (120, 45, -60, 0, 0),
@@ -85,20 +72,14 @@ def reach(viewer_env):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--reach", action="store_true")
-    ap.add_argument("--full-range", action="store_true",
-                    help="give the motors 2 N*m so the arm can show its whole range")
     args = ap.parse_args()
     if args.reach:
         reach(TX001ReachEnv(render_mode="human"))
         return
     model = mujoco.MjModel.from_xml_path(SCENE)
     data = mujoco.MjData(model)
-    poses = TOUR
-    if args.full_range:
-        model.actuator_forcerange[:] = [-2.0, 2.0]
-        poses = FULL_TOUR
     with mujoco.viewer.launch_passive(model, data) as viewer:
-        tour(model, data, viewer, poses)
+        tour(model, data, viewer, TOUR)
 
 
 if __name__ == "__main__":

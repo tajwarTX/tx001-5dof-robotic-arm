@@ -6,9 +6,9 @@ trapezoidal speed and acceleration limits a stepper driver such as AccelStepper
 applies, so a policy trained here sends the kind of commands the real motors
 can follow.
 
-Targets are sampled from poses the 28BYJ-48 motors can hold with a 2x torque
-margin, using the model's own gravity torques, so every episode is solvable on
-the real arm. If any joint lags its command by more than ``stall_deg`` (the
+Targets are sampled across every joint's full range, keeping only poses that
+are free of self-collision and keep the tip above the table, so every episode
+is solvable. If any joint lags its command by more than ``stall_deg`` (the
 sim's version of a stepper skipping steps) the episode ends with a penalty.
 
     import gymnasium as gym, tx001_env
@@ -47,7 +47,12 @@ class MotionProfile:
         err = goal - self.pos
         # fastest speed that can still stop at the goal
         vstop = np.sqrt(2.0 * self.amax * np.abs(err))
-        return self.step_velocity(np.sign(err) * np.minimum(self.vmax, vstop), dt)
+        # within a hair of the goal and slow enough to stop: snap onto it
+        done = (np.abs(err) < 1e-4) & (np.abs(self.vel) <= self.amax * dt * 2)
+        self.step_velocity(np.sign(err) * np.minimum(self.vmax, vstop), dt)
+        self.pos[done] = np.asarray(goal, float)[done] if np.ndim(goal) else goal
+        self.vel[done] = 0.0
+        return self.pos
 
 
 class TX001ReachEnv(gym.Env):
@@ -55,7 +60,7 @@ class TX001ReachEnv(gym.Env):
 
     def __init__(self, render_mode=None, control_dt=0.04, episode_seconds=10.0,
                  success_radius=0.005, max_joint_speed=1.0, max_joint_accel=1.0,
-                 torque_margin=2.0, stall_deg=3.0, seed=None):
+                 stall_deg=3.0, min_tip_height=0.03, seed=None):
         self.model = mujoco.MjModel.from_xml_path(SCENE)
         self.data = mujoco.MjData(self.model)
         self.render_mode = render_mode
@@ -64,7 +69,7 @@ class TX001ReachEnv(gym.Env):
         self.max_steps = int(episode_seconds / self.dt)
         self.success_radius = success_radius
         self.stall = np.radians(stall_deg)
-        self.hold_limit = self.model.actuator_forcerange[:, 1] / torque_margin
+        self.min_tip_height = min_tip_height
 
         self.home = self.model.key("home").qpos.copy()
         self.lo = np.where(self.model.jnt_limited, self.model.jnt_range[:, 0], -np.pi)
@@ -84,23 +89,22 @@ class TX001ReachEnv(gym.Env):
         self._seed = seed
 
     # ------------------------------------------------------------------
-    def holdable(self, q):
-        """True if the motors can hold pose q against gravity with margin."""
+    def valid_pose(self, q):
+        """True if pose q is free of self-collision and keeps the tip above the table."""
         s = self._scratch
         s.qpos[:] = q
         s.qvel[:] = 0.0
         mujoco.mj_forward(self.model, s)
-        if s.ncon:  # self-collision or collision with the base
+        if s.ncon:  # self-collision or collision with the base / table
             return False
-        return bool(np.all(np.abs(s.qfrc_bias) <= self.hold_limit))
+        return bool(s.site_xpos[self.tip][2] >= self.min_tip_height)
 
-    def sample_holdable_pose(self, rng, spread=(np.pi, 0.06, 0.1, 0.35, np.pi)):
+    def sample_pose(self, rng):
         for _ in range(10000):
-            q = self.home + rng.uniform(-1, 1, self.model.nq) * np.asarray(spread)
-            q = np.clip(q, self.lo, self.hi)
-            if self.holdable(q):
+            q = rng.uniform(self.lo, self.hi)
+            if self.valid_pose(q):
                 return q
-        raise RuntimeError("no holdable pose found")
+        raise RuntimeError("no valid pose found")
 
     def tip_of(self, q):
         s = self._scratch
@@ -120,7 +124,7 @@ class TX001ReachEnv(gym.Env):
         rng = self.np_random
         mujoco.mj_resetDataKeyframe(self.model, self.data, self.model.key("home").id)
         # one joint configuration that reaches the target (for curricula and tests)
-        self.goal_qpos = self.sample_holdable_pose(rng)
+        self.goal_qpos = self.sample_pose(rng)
         self.target = self.tip_of(self.goal_qpos)
         self.data.mocap_pos[self.target_body] = self.target
         self.profile.reset(self.data.qpos)

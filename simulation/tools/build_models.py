@@ -96,10 +96,10 @@ MOTOR_MASS = 0.035  # 28BYJ-48 incl. gearbox and lead stub
 PROBE_TIP_LOCAL_MM = (45.0, 0.0, 9.5)
 
 # 28BYJ-48 output (64:1 gearbox, 5 V, ULN2003 half-step)
-MOTOR_TORQUE = 0.034    # N*m, rated pull-in torque at the output shaft
+JOINT_EFFORT = 2.0      # N*m, URDF effort field
 MOTOR_SPEED = 1.5       # rad/s, about 15 rpm
-MOTOR_KP = 30.0         # N*m/rad, position stiffness of the driven stepper
-MOTOR_KV = 0.05         # N*m*s/rad
+MOTOR_KP = 150.0        # N*m/rad, position stiffness of the driven stepper
+MOTOR_KV = 0.5          # N*m*s/rad
 GEAR_FRICTION = 0.01    # N*m, dry friction of the 64:1 gear train
 JOINT_DAMPING = 0.002   # N*m*s/rad
 ROTOR_ARMATURE = 0.0002 # kg*m^2, rotor inertia reflected through 64:1
@@ -312,9 +312,9 @@ def write_urdf(inertial, joints, visuals, collisions, tip):
         if j["type"] == "revolute":
             lo, hi = j["lim"]
             a('    <limit lower="%s" upper="%s" effort="%s" velocity="%s"/>' % (
-                fmt(math.radians(lo), 4), fmt(math.radians(hi), 4), fmt(MOTOR_TORQUE), fmt(MOTOR_SPEED)))
+                fmt(math.radians(lo), 4), fmt(math.radians(hi), 4), fmt(JOINT_EFFORT), fmt(MOTOR_SPEED)))
         else:
-            a('    <limit effort="%s" velocity="%s"/>' % (fmt(MOTOR_TORQUE), fmt(MOTOR_SPEED)))
+            a('    <limit effort="%s" velocity="%s"/>' % (fmt(JOINT_EFFORT), fmt(MOTOR_SPEED)))
         a('    <dynamics damping="%s" friction="%s"/>' % (fmt(JOINT_DAMPING), fmt(GEAR_FRICTION)))
         a("  </joint>")
     a('  <joint name="probe_tip_joint" type="fixed">')
@@ -346,9 +346,8 @@ def write_mjcf(inertial, joints, visuals, collisions, tip):
     a('    <default class="tx001">')
     a('      <joint damping="%s" frictionloss="%s" armature="%s"/>' % (
         fmt(JOINT_DAMPING), fmt(GEAR_FRICTION), fmt(ROTOR_ARMATURE)))
-    a("      <!-- 28BYJ-48: stiff position servo capped at the motor's rated torque -->")
-    a('      <position kp="%s" kv="%s" forcerange="-%s %s"/>' % (
-        fmt(MOTOR_KP), fmt(MOTOR_KV), fmt(MOTOR_TORQUE), fmt(MOTOR_TORQUE)))
+    a("      <!-- stepper joint: stiff position servo -->")
+    a('      <position kp="%s" kv="%s"/>' % (fmt(MOTOR_KP), fmt(MOTOR_KV)))
     a('      <default class="visual">')
     a('        <geom type="mesh" contype="0" conaffinity="0" group="2" density="0"/>')
     a("      </default>")

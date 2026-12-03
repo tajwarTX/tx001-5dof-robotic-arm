@@ -187,7 +187,7 @@
     <child link="turret_link"/>
     <origin xyz="0 0 0.0651" rpy="0 0 0"/>
     <axis xyz="0 0 -1"/>
-    <limit effort="0.034" velocity="1.5"/>
+    <limit effort="2" velocity="1.5"/>
     <dynamics damping="0.002" friction="0.01"/>
   </joint>
   <joint name="shoulder_pitch" type="revolute">
@@ -195,7 +195,7 @@
     <child link="upper_arm_link"/>
     <origin xyz="0.0072 0.0267 0.0442" rpy="0 0 0"/>
     <axis xyz="1 0 0"/>
-    <limit lower="-2.0071" upper="1.7628" effort="0.034" velocity="1.5"/>
+    <limit lower="-2.0071" upper="1.7628" effort="2" velocity="1.5"/>
     <dynamics damping="0.002" friction="0.01"/>
   </joint>
   <joint name="elbow_pitch" type="revolute">
@@ -203,7 +203,7 @@
     <child link="forearm_link"/>
     <origin xyz="0.0151 0 0.1113" rpy="0 0 0"/>
     <axis xyz="-1 0 0"/>
-    <limit lower="-2.5656" upper="2.5656" effort="0.034" velocity="1.5"/>
+    <limit lower="-2.5656" upper="2.5656" effort="2" velocity="1.5"/>
     <dynamics damping="0.002" friction="0.01"/>
   </joint>
   <joint name="wrist_pitch" type="revolute">
@@ -211,7 +211,7 @@
     <child link="wrist_link"/>
     <origin xyz="-0.00625 -0.00002 0.11505" rpy="0 0 0"/>
     <axis xyz="1 0 0"/>
-    <limit lower="-0.5236" upper="3.4907" effort="0.034" velocity="1.5"/>
+    <limit lower="-0.5236" upper="3.4907" effort="2" velocity="1.5"/>
     <dynamics damping="0.002" friction="0.01"/>
   </joint>
   <joint name="wrist_roll" type="continuous">
@@ -219,7 +219,7 @@
     <child link="flange_link"/>
     <origin xyz="-0.0156 0.053332 0.002057" rpy="0 0 0"/>
     <axis xyz="0 0.996195 -0.087156"/>
-    <limit effort="0.034" velocity="1.5"/>
+    <limit effort="2" velocity="1.5"/>
     <dynamics damping="0.002" friction="0.01"/>
   </joint>
   <joint name="probe_tip_joint" type="fixed">

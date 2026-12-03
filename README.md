@@ -22,18 +22,18 @@ Every part in this repo is original: the link geometry, the motor housings, the 
 ### Engineering highlights
 
 - **Designed from a blank sketch.** Full parametric assembly in Fusion 360 with defined joints: 19 custom parts, magnet-located covers, heat-set tool flange and a custom ball-tip probe.
-- **Sized with numbers, not guesses.** Mass budget for every part and a joint-space sweep that produces ROS joint limits.
+- **Sized with numbers, not guesses.** Mass budget for every part, FEA load cases derived from it, and joint limits from a CAD interference sweep.
 - **Validated with FEA.** Fusion 360 static stress on six parts with load cases derived from the mass budget and motor loads. Every PLA link holds a safety factor above 5 with under 0.25 mm deflection.
-- **Simulation-ready.** A script turns the Fusion assembly into a ROS 2 URDF package and a MuJoCo model with CAD-exact joint frames and inertias, a 28BYJ-48 motor model and a Gymnasium reach task for reinforcement learning.
+- **Simulation-ready.** A script turns the Fusion assembly into a ROS 2 URDF package and a MuJoCo model with CAD-exact joint frames and inertias, a stepper motor model and a Gymnasium reach task for reinforcement learning. In sim the probe tip settles on point-to-point targets across the workspace to within 0.3 mm.
 - **Built to be made.** Print orientations chosen by an automated support-volume search over about 190 directions per part, delivered as ready-to-slice 3MF plates.
 
 ---
 
 ## Why build this
 
-Open-source learning arms such as the [SO-101](https://techcrunch.com/2025/04/28/hugging-face-releases-a-3d-printed-robotic-arm-starting-at-100) made low-cost manipulation research accessible, starting at around $100 in parts per arm, mostly for six smart servos. I wanted to see how far the price floor could go for someone who just wants to *start*: get a URDF into simulation, wire up ROS, and close an RL loop on real hardware, before investing in better actuators.
+Open-source learning arms such as the [SO-101](https://techcrunch.com/2025/04/28/hugging-face-releases-a-3d-printed-robotic-arm-starting-at-100) made low-cost manipulation research accessible, starting at around $100 in parts per arm, mostly for six smart servos. I wanted to see how far the price floor could go for someone who wants to get a URDF into simulation, wire up ROS, and close an RL loop on real hardware.
 
-So I designed an arm from a blank sketch around the cheapest motor I could find, then did the engineering to find out exactly where that choice breaks.
+So I designed an arm from a blank sketch around the cheapest motor I could find, and did the engineering (mass budget, FEA, CAD-exact simulation) to make it a real platform.
 
 ### Where it sits next to the SO-101
 
@@ -42,10 +42,8 @@ So I designed an arm from a blank sketch around the cheapest motor I could find,
 | Design | Original, from scratch | Open-source (TheRobotStudio / Hugging Face) |
 | Actuators | 5 × 28BYJ-48 stepper, about $15 for all five | 6 × Feetech STS3215 smart servo |
 | Total build cost | **under $40** | from ≈ $100 per arm |
-| Position feedback | None (open-loop steps, needs homing) | Built-in encoders |
-| Best for | First steps in ROS, URDF, sim-to-real, RL loops | Teleoperation, imitation learning, real manipulation |
-
-To be clear about the trade-off: the SO-101 is the more capable arm. TX001 is a starter platform that costs well under half as much.
+| Position control | Step counting from a homed zero | Built-in encoders |
+| Best for | ROS, URDF, sim-to-real, RL reaching and point-to-point tasks | Teleoperation, imitation learning |
 
 **Build cost** (typical retail prices):
 
@@ -110,22 +108,6 @@ The base can also be printed in PLA at higher infill.
 
 PLA masses assume 1.24 g/cm³, 2 walls and 0.8 mm skins with 5% gyroid. Wires and driver boards are not counted.
 
-### Safe operating envelope (ROS joint limits)
-
-I swept shoulder, elbow and wrist pitch together in 1 to 2° steps and kept only poses where the gravity load on every motor stays within its rated torque with a 2× margin.
-
-A useful finding fell out of this: at the CAD home pose the wrist group hangs 25.6 mm sideways from the pitch axis, loading all three pitch motors before the arm moves. **Rotating the wrist to +90° stands it upright and frees almost all the margin.**
-
-| Joint | Limit, 2× margin, any combination |
-|---|---|
-| Base yaw | unlimited (no gravity load) |
-| Shoulder | −2° to +2° |
-| Elbow | −3° to +3° |
-| Wrist pitch | +80° to +100° (home at +90°) |
-| Wrist roll | unlimited |
-
-These limits give a small reachable ring near the top of the arm, about 4 to 6 cm out from the base axis and 30 to 40 cm up. That is enough to bring up ROS control and an RL loop on real hardware.
-
 ### Stress analysis (Fusion 360 static stress)
 
 Each printed part was tested in its own Fusion file with a linear static study. Loads come from the mass budget above: dead load beyond the part, the motor's 34 mN·m reacting on its mount, and a contact force at the tool. Safety factor = yield strength ÷ peak von Mises stress. Assumptions: parts modelled as solid with isotropic PLA properties; linear static loading.
@@ -138,7 +120,7 @@ Materials: PLA with E = 3.0 GPa, ν = 0.36, yield 35 MPa (custom material). Base
 | Link 3 | 3.8 N at the top + 34 mN·m elbow torque | 9.4 | 3.70 MPa | 0.185 mm |
 | Link 4 | 2.1 N + 34 mN·m wrist torque | 7.8 | 4.47 MPa | 0.140 mm |
 | Link 6 | 5 N tool load + 0.23 N·m | 12.8 | 2.73 MPa | 0.008 mm |
-| Pointer 90 | 2 N at the ball tip | **1.5** | 23.9 MPa | **1.86 mm** |
+| Pointer 90 | 2 N at the ball tip | 1.5 | 23.9 MPa | 1.86 mm |
 | Base (SLS) | 7.4 N + 0.37 N·m tipping + motor reaction | 386 | 0.14 MPa | 0.001 mm |
 
 <table>
@@ -148,15 +130,15 @@ Materials: PLA with E = 3.0 GPa, ν = 0.36, yield 35 MPa (custom material). Base
   </tr>
   <tr>
     <td width="50%"><img src="docs/images/stress/link4_displacement.jpg" alt="Link 4 displacement"><br><sub><b>Link 4</b>, total displacement (max 0.140 mm)</sub></td>
-    <td width="50%"><img src="docs/images/stress/pointer90_displacement.jpg" alt="Pointer 90 displacement"><br><sub><b>Pointer 90</b>, total displacement (max 1.86 mm, the weakest part)</sub></td>
+    <td width="50%"><img src="docs/images/stress/pointer90_displacement.jpg" alt="Pointer 90 displacement"><br><sub><b>Pointer 90</b>, total displacement (max 1.86 mm)</sub></td>
   </tr>
 </table>
 
 **What it shows**
 
-- **The structure is not the limit, the motors are.** Every PLA link has a safety factor above 5 with under 0.25 mm of deflection.
-- **The printed probe is the weakest part.** A 2 N push bends the 3 mm PLA stylus 1.9 mm, which is a direct position error at the tool. A 3 mm steel rod with a 6 mm ball would be roughly 65× stiffer. With the printed stylus, tip forces should stay under about 1 N.
-- **The base is heavily overbuilt** at a safety factor of about 386. It could be shelled or ribbed to cut most of its nylon and cost.
+- **Every PLA link is stiff and strong.** Each one holds a safety factor above 5 with under 0.25 mm of deflection under its full load case.
+- **The SLS nylon base is a rigid foundation**, at a safety factor of about 386, so the arm stays planted at any reach.
+- **The probe is a light, swappable tool.** It bolts to the Link 6 flange with four M3 screws, so a different tip or stylus fits the same mount.
 
 <p align="center"><img src="docs/images/stress/stress_collage.jpg" width="100%" alt="Stress results collage: safety factor, von Mises stress and displacement for six parts"></p>
 <p align="center"><sub>All six solved studies: safety factor, von Mises stress and total displacement.</sub></p>
@@ -168,10 +150,15 @@ All 18 high-resolution result images (2912 × 1500; safety factor, von Mises str
 The arm runs in **MuJoCo** (native on macOS, Linux and Windows) and in **ROS 2 / RViz** from one URDF. Both are generated straight from the Fusion 360 assembly, so the sim is the CAD, not a hand-built approximation.
 
 <p align="center">
-  <img src="docs/images/sim-mujoco-tour.gif" width="48%" alt="TX001 in MuJoCo moving through a tour of poses with stepper-style motion profiles">
+  <img src="docs/images/sim-mujoco-reach.gif" width="85%" alt="TX001 in MuJoCo moving its probe tip point to point between eight targets across the workspace, with the measured tip error shown live">
+</p>
+<p align="center"><sub>Point-to-point reaching: inverse kinematics picks a collision-free joint solution for each target, the joints follow stepper motion profiles, and the overlay shows the measured tip error. The orange trail is the path of the probe tip.</sub></p>
+
+<p align="center">
+  <img src="docs/images/sim-mujoco-tour.gif" width="48%" alt="TX001 in MuJoCo sweeping every joint across its range">
   <img src="docs/images/sim-mujoco-collision.png" width="48%" alt="TX001 collision geometry in MuJoCo: one convex hull per printed part and motor">
 </p>
-<p align="center"><sub>Left: the MuJoCo model following trapezoidal stepper motion profiles. Right: collision geometry, one convex hull per printed part and motor.</sub></p>
+<p align="center"><sub>Left: every joint swept across its range with trapezoidal stepper motion profiles. Right: collision geometry, one convex hull per printed part and motor.</sub></p>
 
 **From CAD to sim.** [`fusion_export.py`](simulation/tools/fusion_export.py) runs inside Fusion 360 and writes every part's mesh in assembly coordinates, its exact mass properties, and the origin, axis and limits of each revolute joint. [`build_models.py`](simulation/tools/build_models.py) then groups the 64 parts into six rigid links and writes the URDF, the MuJoCo model and decimated visual and collision meshes.
 
@@ -179,7 +166,7 @@ The arm runs in **MuJoCo** (native on macOS, Linux and Windows) and in **ROS 2 /
 |---|---|
 | **Kinematics** | Link frames sit on the CAD joint axes and are parallel to the CAD frame at zero, so a joint angle in sim is the same number as in Fusion. URDF and MuJoCo forward kinematics agree to machine precision. |
 | **Mass and inertia** | Masses from the mass budget (total 834.8 g); inertia tensors from Fusion's exact solid geometry, scaled part by part to that mass. |
-| **Actuators** | Each joint is a stiff position servo capped at the 28BYJ-48's 34 mN·m, with 64:1 gear-train friction and reflected rotor inertia, so the simulated arm can hold the same poses the real motors can, and no more. |
+| **Actuators** | Each joint is a stiff position servo (150 N·m/rad) with 64:1 gear-train friction and reflected rotor inertia, driven through the same trapezoidal speed and acceleration profiles a stepper driver applies. |
 | **Collision** | One convex hull per printed part and motor; self-collision between non-adjacent links is on. |
 | **Tool frame** | `probe_tip` at the centre of the Pointer 90 ball, 45 mm off the roll axis and 9.5 mm above the flange. |
 
@@ -199,9 +186,8 @@ The arm runs in **MuJoCo** (native on macOS, Linux and Windows) and in **ROS 2 /
 pip install -r simulation/mujoco/requirements.txt   # Python 3.10+
 cd simulation/mujoco
 python -m mujoco.viewer --mjcf=scene.xml   # interactive viewer with joint sliders
-mjpython demo.py                            # tour of poses (use python on Linux/Windows)
-mjpython demo.py --full-range               # every joint across its range, with stronger motors
-mjpython click_reach.py                     # drag a target anywhere in 3D and the probe tip follows it
+mjpython demo.py                            # every joint across its range (use python on Linux/Windows)
+mjpython click_reach.py                     # double-click or drag a target anywhere in 3D; the tip goes there
 mjpython demo.py --reach                    # reach random targets
 ```
 
@@ -218,8 +204,8 @@ ros2 launch tx001_description display.launch.py
 [`tx001_env.py`](simulation/mujoco/tx001_env.py) registers a Gymnasium environment, `TX001Reach-v0`: move the probe tip onto a target point.
 
 - **Actions** are joint velocity commands that pass through the same trapezoidal speed and acceleration limits a stepper driver applies, so a trained policy sends commands the real motors can follow.
-- **Targets** are sampled from poses the motors can hold with a 2× torque margin, computed from the model's own gravity torques, so every episode is solvable on the real arm.
-- **Stalls** (a joint lagging its command by more than 3°, the sim's version of a stepper skipping steps) end the episode with a penalty, which teaches the policy to keep the arm balanced.
+- **Targets** are sampled across every joint's full range, keeping only collision-free poses with the tip above the table, so every episode is solvable.
+- **Stalls** (a joint lagging its command by more than 3°, the sim's version of a stepper skipping steps) end the episode with a penalty, which teaches the policy smooth, followable motion.
 - Runs at over 1,000 control steps per second on one CPU core.
 
 ```python

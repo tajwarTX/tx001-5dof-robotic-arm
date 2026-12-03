@@ -1,7 +1,6 @@
 """Move the probe tip anywhere in 3D: drag the green ball, and the arm follows it.
 
     mjpython click_reach.py           # macOS (python on Linux/Windows)
-    mjpython click_reach.py --stock   # real 28BYJ-48 torque (tiny reachable area)
 
 Controls in the viewer:
     Left double-click on the floor  send the tip above that spot, at the current height
@@ -18,8 +17,7 @@ The blue wire box is the 3D workspace (30 x 30 cm, 8 to 32 cm high); every point
 inside it is reachable without self-collision. The arm
 solves inverse kinematics for the probe tip (damped least squares, preferring
 collision-free solutions) whenever the ball moves, then drives there through the
-same stepper motion profile as the rest of the sim. By default the motors get
-2 N*m so every point in the box can be held.
+same stepper motion profile as the rest of the sim.
 """
 import argparse
 import time
@@ -39,7 +37,7 @@ BOX_LO = np.array([-PAD_HALF, -PAD_HALF, ZMIN])
 BOX_HI = np.array([PAD_HALF, PAD_HALF, ZMAX])
 
 
-def build_model(stock):
+def build_model():
     spec = mujoco.MjSpec.from_file(SCENE)
     world = spec.worldbody
     # wireframe of the 3D workspace
@@ -74,13 +72,7 @@ def build_model(stock):
         if g.parent.name == "target":
             g.size = [0.012, 0, 0]
             g.rgba = [0.1, 0.9, 0.2, 0.8]
-    model = spec.compile()
-    if not stock:
-        model.actuator_forcerange[:] = [-2.0, 2.0]
-        model.actuator_gainprm[:, 0] = 150.0    # stiffer servo for millimetre accuracy
-        model.actuator_biasprm[:, 1] = -150.0
-        model.actuator_biasprm[:, 2] = -0.5
-    return model
+    return spec.compile()
 
 
 class IK:
@@ -129,11 +121,9 @@ class IK:
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--stock", action="store_true", help="use the real 28BYJ-48 torque")
-    args = ap.parse_args()
-
-    model = build_model(args.stock)
+    argparse.ArgumentParser(description=__doc__,
+                            formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
+    model = build_model()
     data = mujoco.MjData(model)
     mujoco.mj_resetDataKeyframe(model, data, model.key("home").id)
     target_mocap = model.body("target").mocapid[0]

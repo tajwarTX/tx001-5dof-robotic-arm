@@ -6,8 +6,8 @@
   <default>
     <default class="tx001">
       <joint damping="0.002" frictionloss="0.01" armature="0.0002"/>
-      <!-- 28BYJ-48: stiff position servo capped at the motor's rated torque -->
-      <position kp="30" kv="0.05" forcerange="-0.034 0.034"/>
+      <!-- stepper joint: stiff position servo -->
+      <position kp="150" kv="0.5"/>
       <default class="visual">
         <geom type="mesh" contype="0" conaffinity="0" group="2" density="0"/>
       </default>

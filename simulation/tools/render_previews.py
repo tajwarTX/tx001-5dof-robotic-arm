@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render README images of the MuJoCo model (needs an offscreen GL, e.g. MUJOCO_GL=egl).
+"""Render the README GIFs of the MuJoCo model (needs an offscreen GL, e.g. MUJOCO_GL=egl).
 
     MUJOCO_GL=egl python3 render_previews.py
 """
@@ -40,29 +40,12 @@ def main():
     model.body("target").pos[:] = (0, 0, -1)  # hide the reach target
     data.mocap_pos[0] = (0, 0, -1)
 
-    # still renders
-    r = mujoco.Renderer(model, 1080, 1440)
-    cam = camera(140, -18, 0.62, (0.0, 0.03, 0.2))
-    for name, pose, opt in [
-        ("sim-mujoco-collision.png", (90, 0, 0, -30, 180), "collision"),
-    ]:
-        data.qpos[:] = home + np.radians(pose)
-        mujoco.mj_forward(model, data)
-        vopt = mujoco.MjvOption()
-        if opt == "collision":
-            vopt.geomgroup[:] = 0
-            vopt.geomgroup[0] = vopt.geomgroup[3] = 1
-        r.update_scene(data, cam, vopt)
-        Image.fromarray(r.render()).save(os.path.join(OUT, name))
-        print("wrote", name)
-    r.close()
-
     tour_gif(model, data, home)
     reach_gif(model, data)
 
 
-def quantize(img):
-    return img.quantize(colors=96, method=Image.Quantize.MEDIANCUT)
+def quantize(img, colors=96):
+    return img.quantize(colors=colors, method=Image.Quantize.MEDIANCUT)
 
 
 def save_gif(frames, name, fps):
@@ -76,16 +59,20 @@ def settled(profile, goal):
     return np.allclose(profile.pos, goal) and not profile.vel.any()
 
 
-def tour_gif(model, data, home, fps=10, hold=0.6):
-    """Every joint swept across its range, one pose after another."""
-    r = mujoco.Renderer(model, 360, 480)
+def tour_gif(model, data, home, fps=10, hold=0.5):
+    """Every joint swept across its range: rendered once as the visual model and
+    once as the collision geometry (one convex hull per part)."""
+    r = mujoco.Renderer(model, 330, 440)
     mujoco.mj_resetDataKeyframe(model, data, model.key("home").id)
     data.mocap_pos[0] = (0, 0, -1)
-    profile = MotionProfile(model.nu, vmax=1.0, amax=1.0)
+    profile = MotionProfile(model.nu, vmax=1.5, amax=1.5)
     profile.reset(data.qpos)
-    frames, dt = [], model.opt.timestep
+    coll = mujoco.MjvOption()
+    coll.geomgroup[:] = 0
+    coll.geomgroup[0] = coll.geomgroup[3] = 1
+    frames, cframes, dt = [], [], model.opt.timestep
     steps_per_frame = int(round(1.0 / fps / dt))
-    cam = camera(140, -18, 0.75, (0.0, 0.0, 0.2))
+    cam = camera(140, -18, 0.85, (0.0, 0.0, 0.2))
     k = 0
     for pose in TOUR[1:]:
         goal = home + np.radians(pose)
@@ -98,9 +85,12 @@ def tour_gif(model, data, home, fps=10, hold=0.6):
             if k % steps_per_frame == 0:
                 r.update_scene(data, cam)
                 frames.append(quantize(Image.fromarray(r.render())))
+                r.update_scene(data, cam, coll)
+                cframes.append(quantize(Image.fromarray(r.render())))
             k += 1
     r.close()
     save_gif(frames, "sim-mujoco-tour.gif", fps)
+    save_gif(cframes, "sim-mujoco-collision.gif", fps)
 
 
 def add_sphere(scene, pos, radius, rgba):

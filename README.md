@@ -156,9 +156,9 @@ The arm runs in **MuJoCo** (native on macOS, Linux and Windows) and in **ROS 2 /
 
 <p align="center">
   <img src="docs/images/sim-mujoco-tour.gif" width="48%" alt="TX001 in MuJoCo sweeping every joint across its range">
-  <img src="docs/images/sim-mujoco-collision.png" width="48%" alt="TX001 collision geometry in MuJoCo: one convex hull per printed part and motor">
+  <img src="docs/images/sim-mujoco-collision.gif" width="48%" alt="TX001 collision geometry in MuJoCo moving through the same full-range sweep: one convex hull per printed part and motor">
 </p>
-<p align="center"><sub>Left: every joint swept across its range with trapezoidal stepper motion profiles. Right: collision geometry, one convex hull per printed part and motor.</sub></p>
+<p align="center"><sub>Left: every joint swept across its range with trapezoidal stepper motion profiles. Right: the same motion shown as collision geometry, one convex hull per printed part and motor, with no self-collision anywhere along the path.</sub></p>
 
 **From CAD to sim.** [`fusion_export.py`](simulation/tools/fusion_export.py) runs inside Fusion 360 and writes every part's mesh in assembly coordinates, its exact mass properties, and the origin, axis and limits of each revolute joint. [`build_models.py`](simulation/tools/build_models.py) then groups the 64 parts into six rigid links and writes the URDF, the MuJoCo model and decimated visual and collision meshes.
 

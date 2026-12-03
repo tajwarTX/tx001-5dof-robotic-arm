@@ -1,3 +1,4 @@
 .DS_Store
 *.gcode
 *.bgcode
+__pycache__/
